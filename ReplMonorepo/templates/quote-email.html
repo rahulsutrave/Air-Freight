@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Air Freight Quote - {{quoteId}}</title>
+    <style>
+        body {
+            font-family: 'Inter', Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            background: linear-gradient(135deg, #3B82F6 0%, #6B7280 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+        .company-name {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .tagline {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        .quote-details {
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .route {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1e40af;
+            margin-bottom: 10px;
+        }
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        .table th, .table td {
+            border: 1px solid #e5e7eb;
+            padding: 12px;
+            text-align: left;
+        }
+        .table th {
+            background: #f3f4f6;
+            font-weight: 600;
+        }
+        .total-row {
+            background: #3B82F6;
+            color: white;
+            font-weight: bold;
+        }
+        .options {
+            margin: 20px 0;
+        }
+        .option {
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+        .option-header {
+            display: flex;
+            justify-content: between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .carrier-name {
+            font-weight: 600;
+            font-size: 16px;
+        }
+        .price {
+            font-size: 20px;
+            font-weight: bold;
+            color: #3B82F6;
+        }
+        .price-per-kg {
+            font-size: 12px;
+            color: #6b7280;
+        }
+        .breakdown {
+            font-size: 14px;
+            color: #6b7280;
+        }
+        .highlights {
+            background: #dbeafe;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .cta {
+            background: #059669;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 8px;
+            text-align: center;
+            margin: 30px 0;
+            font-weight: 600;
+        }
+        .footer {
+            border-top: 1px solid #e5e7eb;
+            padding-top: 20px;
+            margin-top: 30px;
+            font-size: 14px;
+            color: #6b7280;
+        }
+        .contact-info {
+            background: #f9fafb;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="company-name">FreightFlow</div>
+        <div class="tagline">India → Germany Air Freight Specialists</div>
+    </div>
+
+    <h2>Air Freight Quote</h2>
+    
+    <div class="quote-details">
+        <div class="route">{{origin}} → {{destination}}</div>
+        <p><strong>Quote ID:</strong> {{quoteId}}</p>
+        <p><strong>Date:</strong> {{date}}</p>
+        <p><strong>Valid Until:</strong> {{validUntil}}</p>
+        <p><strong>Customer:</strong> {{customerName}}</p>
+        <p><strong>Commodity:</strong> {{commodity}}</p>
+        <p><strong>Weight:</strong> {{weight}} kg ({{pieces}} pieces)</p>
+    </div>
+
+    <h3>Pricing Options</h3>
+    
+    <div class="options">
+        {{#each options}}
+        <div class="option">
+            <div class="option-header">
+                <div>
+                    <div class="carrier-name">{{carrier}} ({{carrierCode}})</div>
+                    <div class="breakdown">{{route}} • {{transitTime}} • {{serviceLevel}}</div>
+                </div>
+                <div style="text-align: right;">
+                    <div class="price">€{{total}}</div>
+                    <div class="price-per-kg">{{pricePerKg}}/kg</div>
+                </div>
+            </div>
+            
+            <table class="table">
+                <tr>
+                    <td>Base Rate</td>
+                    <td style="text-align: right;">€{{baseRate}}</td>
+                </tr>
+                {{#each surcharges}}
+                <tr>
+                    <td>{{description}} ({{code}})</td>
+                    <td style="text-align: right;">€{{amount}}</td>
+                </tr>
+                {{/each}}
+                <tr class="total-row">
+                    <td><strong>Total</strong></td>
+                    <td style="text-align: right;"><strong>€{{total}}</strong></td>
+                </tr>
+            </table>
+            
+            <div class="breakdown">
+                <strong>Service Details:</strong><br>
+                • Cut-off: {{cutoffTime}}<br>
+                {{#each notes}}
+                • {{this}}<br>
+                {{/each}}
+            </div>
+        </div>
+        {{/each}}
+    </div>
+
+    <div class="highlights">
+        <h4>Inclusions:</h4>
+        <ul>
+            <li>Air freight charges from origin to destination airport</li>
+            <li>Fuel and security surcharges</li>
+            <li>Terminal handling charges</li>
+            <li>Air waybill (AWB) preparation</li>
+            <li>Basic documentation</li>
+        </ul>
+
+        <h4>Exclusions:</h4>
+        <ul>
+            <li>Pickup and delivery charges (available on request)</li>
+            <li>Customs clearance and duties</li>
+            <li>Insurance (recommended, available separately)</li>
+            <li>Storage charges beyond free time</li>
+            <li>Special handling for dangerous goods</li>
+        </ul>
+    </div>
+
+    <div class="highlights">
+        <h4>Required Documentation:</h4>
+        <ul>
+            <li>Commercial Invoice (3 copies)</li>
+            <li>Packing List</li>
+            <li>Export License (if applicable)</li>
+            <li>Certificate of Origin (if required)</li>
+            <li>Any special certificates for restricted goods</li>
+        </ul>
+    </div>
+
+    <div class="cta">
+        <strong>Ready to Book?</strong><br>
+        Reply "CONFIRM" with your preferred option to secure space immediately
+    </div>
+
+    <div class="contact-info">
+        <h4>Contact Information</h4>
+        <p><strong>Operations Team:</strong> operations@freightflow.com</p>
+        <p><strong>Phone:</strong> +91 22 1234 5678</p>
+        <p><strong>WhatsApp:</strong> +91 98765 43210</p>
+        <p><strong>Office Hours:</strong> Monday-Friday 9:00 AM - 6:00 PM IST</p>
+    </div>
+
+    <div class="footer">
+        <p><strong>Important Notes:</strong></p>
+        <ul>
+            <li>Rates are subject to space availability and carrier approval</li>
+            <li>All weights are chargeable weight (higher of gross vs volumetric)</li>
+            <li>Quote validity is subject to fuel surcharge fluctuations</li>
+            <li>Dangerous goods require special approval and additional charges</li>
+            <li>Peak season surcharges may apply during holiday periods</li>
+        </ul>
+        
+        <hr style="margin: 20px 0;">
+        
+        <p style="text-align: center;">
+            © 2024 FreightFlow • Connecting India to Germany with Reliability<br>
+            <small>This quote is generated automatically. Please verify all details before confirmation.</small>
+        </p>
+    </div>
+</body>
+</html>

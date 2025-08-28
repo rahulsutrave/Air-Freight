@@ -1,0 +1,199 @@
+You are creating a production-ready monorepo in Replit with:
+
+- Frontend: React + Vite + TypeScript + TailwindCSS + shadcn/ui + react-hook-form + zod.
+- Backend: FastAPI (Python 3.11), SQLAlchemy 2.x, Alembic, Pydantic v2, Celery (for background tasks), Redis (broker), Postgres (DB), python-multipart for uploads.
+- Parsing/OCR: python-magic, pdfminer.six, openpyxl, Pillow, pytesseract (or PaddleOCR if easier), pypdf.
+- Email: Gmail via OAuth2 (google-api-python-client) and generic IMAP (imaplib) with a webhook/cron poller. MS Graph placeholder.
+- WhatsApp: Placeholder for WhatsApp Business API webhook handler (no credentials needed; just routes + stub).
+- LLM extraction abstraction: Create a provider-neutral interface (e.g., `llm_providers/base.py`) that can call OpenAI-compatible APIs OR a local model; read API keys from env; return structured JSON using JSON Schema + retry logic.
+- PDF generation: WeasyPrint (preferred) or pdfkit + wkhtmltopdf for a “Formal Quote” PDF.
+- Queue: Celery + Redis for long-running parsing/extraction/pricing jobs.
+- Auth: Simple email OTP (dev only) or magic-link stub (no external services).
+- Config: pydantic-settings for env management.
+- Testing: pytest for backend, vitest for frontend. Seed scripts included.
+
+### Goal
+Build an “Ingest & Triage → Validate & Enrich → Price & Route → Draft Reply → Human-in-the-loop → Log & Learn” freight inquiry assistant specialized for **India → Germany air-freight**.
+
+### App Features (scope)
+1) **Ingest & Triage**
+   - Watch one or more inboxes (`sales@...`) via:
+     - IMAP poller job (Celery beat) to pull recent emails and attachments.
+     - Gmail API webhook endpoint stub + job to fetch full MIME.
+     - WhatsApp Business API **webhook stub** endpoint (`/webhooks/whatsapp`) that logs message payloads.
+   - Classify incoming messages:
+     - “Is this an air-freight inquiry India→Germany?” If YES → continue. Else → route to “Other” queue.
+   - Persist raw email, parsed text, attachment metadata, and classification result.
+
+2) **Extract the facts (structured)**
+   Target fields (from free text, tables, attachments):
+   - Parties: Shipper, Consignee, Contact, Customer account.
+   - Origin **city/airport (IATA)**, Destination (FRA/MUC/BER/LEJ etc.).
+   - Commodity + UN# (if haz), stackable, DG/Non-DG, Temperature range (°C).
+   - Pieces, Dimensions (L×W×H per piece, cm), Gross weight (kg), Packaging type.
+   - Ready date, Required transit time / service level (express/economy).
+   - Incoterms, pickup/delivery needs, customs (EXW/FOB/DDP, docs available?).
+   - Special handling (VAL, PER, HUM, AVI), Security/X-ray constraints.
+   - Quote validity request, currency, payment terms.
+   - Store both extracted JSON and model confidence.
+
+3) **Validate & Enrich**
+   - Normalize airports to IATA for India origins (BOM/DEL/MAA/BLR/HYD/…)
+     and Germany destinations (FRA/MUC/BER/LEJ/CGN/DUS/…).
+   - Compute volumetric weight (air):
+     `vol_weight_kg = (L_cm × W_cm × H_cm × pieces) / 6000`
+     `chargeable = max(gross_kg, vol_weight_kg)`
+   - Flag missing criticals: dims, weight, origin, destination, ready date, DG status.
+   - Feasibility checks (rules engine):
+     - PER requires temp control; lithium battery DG rules hint; oversize alert; stackable=false handling; airline size/weight heuristics.
+
+4) **Price & Route**
+   - Rate engine reads from Postgres tables:
+     - Carriers, GSAs
+     - Base rate tiers (by weight breaks), FSC/SSC, WSC, screening/X-ray, terminal, documentation, pickup/delivery, AWB fee, fuel/security, special handling.
+   - Build options: direct vs. tranship; different carriers; standard vs. express.
+   - Estimate flight capacity (simple heuristics or a placeholder availability API function).
+   - Apply margin rules; return transit times, cut-offs, and **all-in sell**.
+
+5) **Draft the reply**
+   - Compose clean email (Jinja2 template) with:
+     - Line-item pricing
+     - Inclusions/exclusions
+     - Assumptions & required-docs checklist
+     - CTA: “Reply CONFIRM to lock space”
+   - Generate optional **Formal Quote PDF** and attach.
+
+6) **Human-in-the-loop**
+   - If confidence < threshold OR DG detected → escalate to Ops/Pricing queue.
+   - Web admin UI allows one-click approve/edit/send of composed quote.
+
+7) **Log & Learn**
+   - Store inquiry, structured extraction, quote version(s), and outcomes.
+   - Save “hard examples” to a table for improving extraction prompts.
+
+### Repo Layout (monorepo)
+- `/frontend` React app
+- `/backend` FastAPI app
+- `/infrastructure` docker-compose (dev), Alembic migrations, seed scripts, Makefile
+- Root `README.md`
+
+### Database (Postgres) — SQLAlchemy models + Alembic
+Create tables (illustrative columns; feel free to refine types):
+- `users(id, email, name, role, created_at)`
+- `inboxes(id, type [IMAP|GMAIL|WHATSAPP|PORTAL], address, settings_json, active)`
+- `raw_messages(id, inbox_id, source_id, received_at, subject, from_email, to_emails, cc_emails, body_text, body_html, mime_json, attachments_json)`
+- `inquiries(id, raw_message_id, status [NEW|EXTRACTED|READY|PRICED|ESCALATED|SENT|OTHER], is_india_to_germany boolean, confidence float, notes)`
+- `extractions(id, inquiry_id, payload_json, confidence float, created_at)`
+- `shipments(id, inquiry_id, shipper, consignee, contact, customer_account, origin_iata, dest_iata, commodity, un_number, stackable boolean, dg boolean, temperature_min_c, temperature_max_c, pieces int, dims_json, gross_weight_kg float, packaging, ready_date date, service_level [EXPRESS|ECONOMY], incoterm, pickup_needed boolean, delivery_needed boolean, customs_json, special_handling json, security_constraints json, currency, payment_terms)`
+- `rates_carriers(id, name, iata_code)`
+- `rates_buy_tiers(id, carrier_id, origin_iata, dest_iata, weight_break_from, weight_break_to, base_rate_per_kg)`
+- `rates_surcharges(id, carrier_id, code, description, calc_type [FIXED|PER_KG|PERCENT], amount)`
+- `margin_rules(id, name, rule_json)`
+- `quotes(id, inquiry_id, version, options_json, totals_json, currency, validity_until, created_at, approved_by_user_id nullable)`
+- `quote_emails(id, quote_id, to_email, subject, body_html, attachments_json, sent_at, status)`
+- `hard_examples(id, inquiry_id, note, input_excerpt, ground_truth_json, created_at)`
+Add indexes where appropriate (origin/dest, created_at, etc.). Provide initial Alembic migration and a `seed.py` to insert example carriers, surcharges, and margin rules.
+
+### Backend API (FastAPI)
+Create these routes with request/response models:
+
+**Ingest**
+- `POST /webhooks/gmail` (stub): accepts Gmail push notification, enqueues fetch job
+- `POST /webhooks/whatsapp` (stub): accepts WA webhook JSON, stores message
+- `POST /inboxes/imap/poll-now` → triggers IMAP poller Celery task (dev only)
+
+**Inquiry lifecycle**
+- `GET /inquiries?status=...`
+- `POST /inquiries/:id/classify` → classifies India→Germany or other
+- `POST /inquiries/:id/extract` → runs extraction pipeline from body + attachments
+- `POST /inquiries/:id/validate-enrich` → normalize airports, compute weights, flags
+- `POST /inquiries/:id/price` → build route options, apply surcharges + margin
+- `POST /inquiries/:id/draft-reply` → returns email HTML + Attachments (PDF)
+- `POST /inquiries/:id/send` → sends email (Gmail or SMTP), updates `quote_emails`
+- `POST /inquiries/:id/escalate` → mark as ESCALATED
+
+**Admin**
+- `GET /rates/*` CRUD endpoints for carriers, tiers, surcharges
+- `GET /quotes/:id` and `GET /quotes?inquiry_id=...`
+- `POST /margin-rules/test` → run sample pricing through rules engine
+
+**Health**
+- `GET /health`, `GET /ready`
+
+Implement **Celery tasks**:
+- `tasks.poll_imap()`: read inbox, parse MIME, store `raw_messages`
+- `tasks.fetch_gmail_message(message_id)`
+- `tasks.extract_structured(inquiry_id)`
+- `tasks.price_inquiry(inquiry_id)`
+- `tasks.compose_reply(inquiry_id)`
+- `tasks.send_email(quote_email_id)`
+
+**Parsing utilities**
+- `parsing/mime_reader.py` (body/attachments)
+- `parsing/pdf_excel_ocr.py` (PDF/XLSX/IMG OCR; return table-like dims if found)
+- `parsing/iata_normalizer.py` (mapping dict for India/Germany airports)
+
+**LLM extraction**
+- Define a JSON Schema for the target fields (see “Extract the facts” above).
+- Implement retries with deterministic prompts: if a field is missing, re-ask narrowly.
+- Return `(payload_json, confidence)`.
+
+**Rules / pricing**
+- `pricing/rate_engine.py`: combine base tiers + surcharges + special handling.
+- `pricing/capacity.py`: naive capacity heuristic function (inputs: pieces, dims, weight).
+- `pricing/margins.py`: apply margin rules by option type (direct/tranship, express/standard).
+
+**Email & PDF**
+- `quote_templates/email.html.j2` for email body.
+- `quote_templates/quote.pdf.html.j2` for WeasyPrint.
+- Include inclusions/exclusions, assumptions, docs checklist, and CTA.
+
+### Frontend (React + Vite + TS)
+Pages with shadcn/ui:
+- **Inbox / Queue**: table of inquiries with filters (NEW/EXTRACTED/ESCALATED/etc.).
+- **Inquiry Detail**:
+  - Left: raw email preview, attachments list & quick OCR view.
+  - Middle: extracted fields form (react-hook-form + zod), validation flags, computed chargeable weight.
+  - Right: pricing options (cards) with line items; toggle express/economy, direct/tranship.
+  - Buttons: Classify → Extract → Validate/Enrich → Price → Draft → Send / Escalate.
+- **Rates Admin**: CRUD UI for carriers, tiers, surcharges.
+- **Quotes**: list, detail, download PDF, resend.
+- Global toast notifications, loading states, and an “Approve/Edit/Send” modal.
+
+### Environment & Config
+Create `.env.example` at repo root with:
+- `POSTGRES_URL=postgresql+psycopg://postgres:postgres@db:5432/freight`
+- `REDIS_URL=redis://redis:6379/0`
+- `SECRET_KEY=devsecret`
+- `GMAIL_CLIENT_ID=...`
+- `GMAIL_CLIENT_SECRET=...`
+- `GMAIL_REFRESH_TOKEN=...`
+- `EMAIL_FROM=sales@example.com`
+- `LLM_API_BASE=https://api.openai.com/v1` (or other)
+- `LLM_API_KEY=...`
+- `APP_BASE_URL=http://localhost:5173`
+
+### Dev Experience
+- `docker-compose.yml` with services: backend, frontend, db (Postgres), redis, worker (Celery), beat (Celery beat), mailcatcher (dev SMTP) optional.
+- Makefile tasks:
+  - `make dev` (run front+back+db+redis)
+  - `make migrate` (alembic upgrade head)
+  - `make seed`
+  - `make worker` (Celery worker)
+- Seed script creates demo carriers (LH, QR, EK), example buy tiers, surcharges (FSC/SSC/WSC/XRAY/TERMINAL/DOC/AWB), and margin rules.
+
+### Acceptance Criteria
+- Can ingest a sample email (provided in seeds) and create an `inquiries` row.
+- “Classify → Extract → Validate & Enrich → Price → Draft → Send” buttons work in sequence for seeded sample.
+- Volumetric weight formula implemented; chargeable weight shown on UI and stored.
+- Quote email HTML shows line items + totals; PDF generates and stores to disk and DB JSON; “Send” logs to `quote_emails` (mailcatcher in dev).
+- Escalation flow changes status to ESCALATED and surfaces in Queue.
+- All APIs documented via FastAPI `/docs`.
+- Unit tests for: iata_normalizer, vol weight calc, margin rules, extraction retry function.
+
+### Provide:
+1) Complete monorepo with code, including docker-compose and Makefile.
+2) Clear `README.md` with setup/run steps on Replit and locally.
+3) Seed data and one “demo inquiry” email with dimensions and weights to validate pricing.
+4) Example env values and instructions for Gmail/IMAP setup (dev notes okay).
+5) A small synthetic attachment (XLSX with dims) to test parsing/OCR.

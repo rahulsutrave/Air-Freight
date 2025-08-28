@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Formal Air Freight Quote</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 20mm;
+            @bottom-center {
+                content: "Page " counter(page) " of " counter(pages);
+                font-size: 10px;
+                color: #666;
+            }
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            font-size: 11px;
+            line-height: 1.4;
+            color: #333;
+            margin: 0;
+            padding: 0;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #3B82F6 0%, #6B7280 100%);
+            color: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .company-logo {
+            font-size: 24px;
+            font-weight: bold;
+        }
+        
+        .quote-number {
+            text-align: right;
+            font-size: 14px;
+        }
+        
+        .quote-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        
+        .quote-info div {
+            width: 48%;
+        }
+        
+        .section-title {
+            background: #f3f4f6;
+            padding: 8px 12px;
+            font-weight: bold;
+            border-left: 4px solid #3B82F6;
+            margin: 15px 0 10px 0;
+        }
+        
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+            font-size: 10px;
+        }
+        
+        .table th, .table td {
+            border: 1px solid #e5e7eb;
+            padding: 8px;
+            text-align: left;
+        }
+        
+        .table th {
+            background: #f9fafb;
+            font-weight: bold;
+        }
+        
+        .total-row {
+            background: #3B82F6;
+            color: white;
+            font-weight: bold;
+        }
+        
+        .highlight-box {
+            background: #dbeafe;
+            border: 1px solid #93c5fd;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        
+        .terms {
+            font-size: 9px;
+            color: #666;
+            margin-top: 20px;
+        }
+        
+        .signature-section {
+            margin-top: 30px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .signature-box {
+            width: 45%;
+            border-top: 1px solid #333;
+            padding-top: 5px;
+            text-align: center;
+            margin-top: 40px;
+        }
+        
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 72px;
+            color: rgba(59, 130, 246, 0.1);
+            z-index: -1;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="watermark">FREIGHTFLOW</div>
+    
+    <div class="header">
+        <div>
+            <div class="company-logo">FreightFlow</div>
+            <div style="font-size: 12px;">Air Freight Specialists</div>
+            <div style="font-size: 10px;">India → Germany</div>
+        </div>
+        <div class="quote-number">
+            <div><strong>FORMAL QUOTE</strong></div>
+            <div>Quote #: {{quoteId}}</div>
+            <div>Date: {{date}}</div>
+        </div>
+    </div>
+
+    <div class="quote-info">
+        <div>
+            <div class="section-title">CUSTOMER INFORMATION</div>
+            <strong>{{customerName}}</strong><br>
+            Customer Account: {{customerAccount}}<br>
+            Contact: {{contact}}<br>
+            Reference: {{inquiryId}}
+        </div>
+        <div>
+            <div class="section-title">SHIPMENT DETAILS</div>
+            <strong>Route:</strong> {{origin}} → {{destination}}<br>
+            <strong>Weight:</strong> {{weight}} kg ({{pieces}} pieces)<br>
+            <strong>Commodity:</strong> {{commodity}}<br>
+            <strong>Service:</strong> Air Freight Express
+        </div>
+    </div>
+
+    <div class="section-title">PRICING BREAKDOWN</div>
+    
+    {{#each options}}
+    <div style="margin-bottom: 20px; border: 1px solid #e5e7eb; padding: 15px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <div>
+                <strong style="font-size: 14px;">{{carrier}} ({{carrierCode}})</strong><br>
+                <span style="color: #666;">{{route}} • {{transitTime}}</span>
+            </div>
+            <div style="text-align: right;">
+                <div style="font-size: 18px; font-weight: bold; color: #3B82F6;">€{{total}}</div>
+                <div style="font-size: 10px; color: #666;">{{pricePerKg}}/kg</div>
+            </div>
+        </div>
+        
+        <table class="table">
+            <tr>
+                <th style="width: 70%;">Description</th>
+                <th style="width: 15%;">Rate</th>
+                <th style="width: 15%;">Amount (EUR)</th>
+            </tr>
+            <tr>
+                <td>Base Air Freight Rate</td>
+                <td>{{baseRatePerKg}}/kg</td>
+                <td style="text-align: right;">{{baseRate}}</td>
+            </tr>
+            {{#each surcharges}}
+            <tr>
+                <td>{{description}} ({{code}})</td>
+                <td>-</td>
+                <td style="text-align: right;">{{amount}}</td>
+            </tr>
+            {{/each}}
+            <tr class="total-row">
+                <td colspan="2"><strong>TOTAL FREIGHT CHARGES</strong></td>
+                <td style="text-align: right;"><strong>€{{total}}</strong></td>
+            </tr>
+        </table>
+        
+        <div style="font-size: 9px; color: #666; margin-top: 10px;">
+            <strong>Service Highlights:</strong><br>
+            {{#each notes}}
+            • {{this}}<br>
+            {{/each}}
+            • Cut-off Time: {{cutoffTime}}<br>
+            • Transit Time: {{transitTime}}
+        </div>
+    </div>
+    {{/each}}
+
+    <div class="highlight-box">
+        <strong>QUOTE VALIDITY:</strong> {{validUntil}}<br>
+        <strong>CURRENCY:</strong> EUR (Euro)<br>
+        <strong>PAYMENT TERMS:</strong> As per customer agreement<br>
+        <strong>INCOTERMS:</strong> FCA Origin Airport (unless specified otherwise)
+    </div>
+
+    <div class="section-title">INCLUSIONS & EXCLUSIONS</div>
+    
+    <div style="display: flex; justify-content: space-between;">
+        <div style="width: 48%;">
+            <strong>INCLUSIONS:</strong>
+            <ul style="font-size: 9px; margin: 5px 0; padding-left: 15px;">
+                <li>Air freight transportation</li>
+                <li>Fuel surcharge (current rates)</li>
+                <li>Security screening charges</li>
+                <li>Terminal handling charges</li>
+                <li>Air waybill preparation</li>
+                <li>Export documentation</li>
+                <li>Flight tracking updates</li>
+            </ul>
+        </div>
+        <div style="width: 48%;">
+            <strong>EXCLUSIONS:</strong>
+            <ul style="font-size: 9px; margin: 5px 0; padding-left: 15px;">
+                <li>Origin pickup & delivery</li>
+                <li>Destination pickup & delivery</li>
+                <li>Customs clearance & duties</li>
+                <li>Cargo insurance</li>
+                <li>Storage beyond free time</li>
+                <li>Special handling charges</li>
+                <li>Weekend/holiday surcharges</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="section-title">REQUIRED DOCUMENTATION</div>
+    <div style="font-size: 10px;">
+        <strong>Mandatory Documents:</strong> Commercial Invoice (3 copies), Packing List, Export License (if applicable)<br>
+        <strong>Additional Requirements:</strong> Certificate of Origin (if GSP applicable), Special permits for restricted goods<br>
+        <strong>Cut-off:</strong> All documents must be submitted 4 hours before flight departure
+    </div>
+
+    <div class="terms">
+        <div class="section-title">TERMS & CONDITIONS</div>
+        <div style="font-size: 8px; line-height: 1.3;">
+            1. <strong>Acceptance:</strong> This quote is valid for the period specified above and subject to space availability.<br>
+            2. <strong>Weight:</strong> Charges based on chargeable weight (higher of gross or volumetric weight @ 6000 cubic cm = 1 kg).<br>
+            3. <strong>Liability:</strong> Our liability is limited as per IATA conditions of carriage and applicable laws.<br>
+            4. <strong>Dangerous Goods:</strong> Special approval and additional charges apply for hazardous materials.<br>
+            5. <strong>Force Majeure:</strong> We are not liable for delays due to circumstances beyond our control.<br>
+            6. <strong>Fuel Surcharge:</strong> Subject to fluctuation based on prevailing fuel prices at time of shipment.<br>
+            7. <strong>Payment:</strong> Payment terms as per signed customer agreement. Late payments subject to interest charges.<br>
+            8. <strong>Cancellation:</strong> Cancellation charges may apply once space is confirmed with carrier.<br>
+            9. <strong>Insurance:</strong> Cargo insurance strongly recommended and available at additional cost.<br>
+            10. <strong>Jurisdiction:</strong> All disputes subject to Mumbai jurisdiction and Indian laws.
+        </div>
+    </div>
+
+    <div class="signature-section">
+        <div class="signature-box">
+            <strong>For FreightFlow</strong><br>
+            <small>Authorized Signatory</small>
+        </div>
+        <div class="signature-box">
+            <strong>Customer Acceptance</strong><br>
+            <small>Name & Signature</small>
+        </div>
+    </div>
+
+    <div style="text-align: center; margin-top: 30px; font-size: 9px; color: #666;">
+        <hr style="margin: 20px 0;">
+        FreightFlow Logistics Pvt. Ltd. | GST: 27XXXXX1234X1ZX | IEC: 1234567890<br>
+        Office: Mumbai International Airport, Cargo Complex | Email: quotes@freightflow.com | Phone: +91 22 1234 5678<br>
+        <strong>This is a computer generated quote. Signature not required for validity.</strong>
+    </div>
+</body>
+</html>
